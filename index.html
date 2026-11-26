@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulador 3D – Casa de bombas de incêndio</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--tx:#1f2937;--mut:#6b7280;--bd:#d1d5db;--ac:#2563eb;--bad:#dc2626;--ok:#16a34a;--warn:#d97706;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111827;--card:#1f2937;--tx:#f3f4f6;--mut:#9ca3af;--bd:#374151;--ac:#60a5fa}}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;overflow:hidden}
+#v{flex:1;position:relative;min-width:0;touch-action:none}
+#v canvas{display:block;width:100%;height:100%}
+#hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:#cbd5e1;pointer-events:none}
+#ui{width:340px;overflow-y:auto;padding:12px;background:var(--bg);border-left:1px solid var(--bd)}
+@media(max-width:800px){body{flex-direction:column}#ui{width:auto;height:48%;border-left:0;border-top:1px solid var(--bd)}#v{flex:1}}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:10px}
+h1{font-size:16px;margin:0 0 8px}h2{font-size:12px;margin:0 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 8px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+button.red{background:var(--bad);color:#fff;border-color:var(--bad)}button.grn{background:var(--ok);color:#fff;border-color:var(--ok)}
+label{font-size:12px;color:var(--mut);display:block;margin-bottom:2px}
+.big{font-size:30px;font-weight:700}
+.bar{position:relative;height:14px;background:var(--bg);border:1px solid var(--bd);border-radius:7px;margin-top:6px}
+.bar i{position:absolute;top:0;bottom:0;left:0;background:var(--ac);border-radius:6px;transition:width .1s}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx)}
+.l{display:flex;flex-wrap:wrap;gap:6px}
+.lp{font-size:11px;padding:3px 7px;border-radius:12px;border:1px solid var(--bd);color:var(--mut)}
+.lp.a{color:#fff;border-color:transparent}.lp.g1{background:var(--ok)}.lp.y{background:var(--warn)}.lp.r{background:var(--bad)}
+pre{margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.f{font-size:12px;color:var(--mut)}
+#tabs{position:absolute;top:8px;left:8px;z-index:6;display:flex;gap:6px}
+#sch{position:absolute;inset:0;z-index:5;background:var(--card);overflow:auto;padding:48px 10px 10px}
+#sch svg{width:100%;min-width:820px;height:auto;display:block}
+#sch text{fill:var(--tx);font:10px system-ui,sans-serif}
+#sch .w{fill:none;stroke:var(--mut);stroke-width:1.6}
+#sch .w.on{stroke:#ef4444;stroke-width:3.2}
+#sch .w[data-n="N"]{stroke:#3b82f6!important;stroke-width:2}
+#sch .ct circle{fill:var(--tx)}#sch .bl{stroke:var(--tx);stroke-width:2.4}
+#sch .ck{cursor:pointer}
+#sch .sl rect{fill:var(--bg);stroke:var(--bd)}#sch .sl.sel rect{fill:var(--ac)}#sch .sl.sel text{fill:#fff}
+#sch .dash{stroke:var(--mut);stroke-dasharray:4 3}
+#sch .lp2{fill:none;stroke:var(--tx);stroke-width:1.5}
+#sch .coil{fill:var(--bg);stroke:var(--tx);stroke-width:1.5}#sch .coil.on{fill:#ef4444}
+#stat{margin-top:8px;font-size:13px}#stat p{margin:2px 0}
+</style></head><body>
+<div id="v"><div id="hint">Arraste para girar · role/pinça para zoom</div></div>
+<div id="ui">
+<h1>🔥 Casa de bombas – simulador</h1>
+<div class="c"><h2>Manômetro PI-1 (rede)</h2><span class="big" id="p">8.5</span> kgf/cm²
+<div class="bar"><i id="pb"></i><b style="left:60%"></b><b style="left:70%"></b><b style="left:80%"></b></div>
+<div class="f">Marcas: 6,0 (PSP parte principal) · 7,0 (PSJ liga) · 8,0 (PSJ desliga) · escala 0–10</div>
+<div class="f">Cisterna: <span id="lv">90</span>%</div></div>
+<div class="c"><h2>Quadro de comando</h2>
+<div class="g"><div><label>S1 – Jockey</label><select id="s1" style="width:100%"><option value="A">Auto</option><option value="0">0 (desl.)</option><option value="M">Manual</option></select></div>
+<div><label>S2 – Principal</label><select id="s2" style="width:100%"><option value="A">Auto</option><option value="0">0 (desl.)</option><option value="M">Manual</option></select></div>
+<button id="b1" class="grn">B1 Liga (segure)</button><button id="b0" class="red">B0 Desliga (segure)</button></div>
+<div class="l" style="margin-top:8px" id="lamps"></div></div>
+<div class="c"><h2>Ambiente</h2>
+<div class="g"><button id="hy">🚒 Abrir hidrante</button><button id="bh">BH botoeira (segure)</button>
+<button id="lk">💧 Vazamento: não</button><button id="ft">⚡ Falta de fase: não</button>
+<button id="rf">Reabastecer cisterna</button><div><select id="sp" style="width:100%"><option value="1">Tempo 1x</option><option value="2">Tempo 2x</option><option value="0.5">Tempo 0,5x</option></select></div></div></div>
+<div class="c"><h2>Lógica em tempo real</h2><pre id="lg"></pre></div>
+<div class="c f"><b>Como testar:</b> 1) abra o hidrante e veja a pressão cair; 2) a jockey não dá conta, a pressão chega a 6,0 e a principal parte e se sela; 3) feche o hidrante: a principal continua ligada até você apertar B0; 4) ligue o vazamento e veja a jockey ciclando; 5) deixe a cisterna esvaziar.</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const S={P:8.5,lvl:.9,jOn:false,ka1:false,j:false,m:false,hyd:false,leak:false,fault:false,S1:'A',S2:'A',b1:false,b0:false,bh:false,ts:1};
+// ---------- cena ----------
+const box=$('v'),R=new THREE.WebGLRenderer({antialias:true});box.appendChild(R.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1b2430);
+const cam=new THREE.PerspectiveCamera(50,1,.1,200);
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,.9));
+const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(6,12,8);scene.add(dl);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:.2},o));
+const add=(g,m,x,y,z,p)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);(p||scene).add(o);return o};
+add(new THREE.BoxGeometry(24,.2,16),M(0x4b5563),0,-.1,0);
+add(new THREE.BoxGeometry(24,4.5,.3),M(0x9ca3af),0,2.25,-6.2);
+add(new THREE.BoxGeometry(.3,4.5,12),M(0x9ca3af),-12,2.25,0);
+function label(t,x,y,z){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='rgba(15,23,42,.8)';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.font='bold 26px sans-serif';g.textAlign='center';g.fillText(t,128,42);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.scale.set(3,.75,1);s.position.set(x,y,z);scene.add(s)}
+// cisterna
+const CH=2.4;
+[[5,.15,6.2,-7,CH/2,0,0,0],[.15,CH,6.2,-9.5,CH/2,0],[.15,CH,6.2,-4.5,CH/2,0],[5,CH,.15,-7,CH/2,-3.1],[5,CH,.15,-7,CH/2,3.1]].forEach(a=>add(new THREE.BoxGeometry(a[0],a[1],a[2]),M(0x9ca3af,{transparent:true,opacity:a[1]<.2?1:.35}),a[3],a[4],a[5]));
+const water=add(new THREE.BoxGeometry(4.8,1,6),M(0x2a8ff7,{transparent:true,opacity:.75}),-7,1,0);
+label('CISTERNA',-7,3.4,0);
+// tubulações
+const pipes=[],suc=[];
+function pipe(a,b,r,list){a=new THREE.Vector3(...a);b=new THREE.Vector3(...b);const d=b.clone().sub(a);const m=add(new THREE.CylinderGeometry(r,r,d.length(),14),M(0x9aa5b1,{emissive:0x1e90ff,emissiveIntensity:0}),0,0,0);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());(list||pipes).push(m);add(new THREE.SphereGeometry(r*1.05,10,10),M(0x6b7280),a.x,a.y,a.z);add(new THREE.SphereGeometry(r*1.05,10,10),M(0x6b7280),b.x,b.y,b.z)}
+pipe([-6,.75,0],[-3.2,.75,0],.22,suc);pipe([-3.2,.75,-2],[-3.2,.75,2],.22,suc);
+pipe([-3.2,.75,-2],[-2.6,.75,-2],.17,suc);pipe([-3.2,.75,2],[-2.6,.75,2],.22,suc);
+pipe([-2,1.6,-2],[-2,2.6,-2],.17);pipe([-2,1.9,2],[-2,2.6,2],.22);
+pipe([-2,2.6,-2],[-2,2.6,2],.22);pipe([-2,2.6,0],[8.5,2.6,0],.25);pipe([8.5,2.6,0],[8.5,1.2,0],.25);
+// bombas
+const rot=[];
+function pump(z,s,lab){const x=-2,y=.75;
+ add(new THREE.CylinderGeometry(.75*s,.75*s,.5*s,24),M(0xd62828),x,y,z).rotation.z=Math.PI/2;
+ add(new THREE.SphereGeometry(.55*s,16,12),M(0xd62828),x,y+.4*s,z);
+ add(new THREE.CylinderGeometry(.5*s,.5*s,1.5*s,20),M(0x1d4ed8),x+1.1*s,y,z).rotation.z=Math.PI/2;
+ add(new THREE.BoxGeometry(2*s,.2,1*s),M(0x374151),x+.3*s,.1,z);
+ const f=add(new THREE.BoxGeometry(.05,.7*s,.12),M(0xfacc15),x+1.9*s,y,z);rot.push(f);
+ add(new THREE.BoxGeometry(.05,.12,.7*s),M(0xfacc15),x+1.9*s,y,z,f);
+ label(lab,x+.6,2.0+(s>1?.5:0),z+(z<0?-1.1:1.1))}
+pump(-2,.8,'BOMBA JOCKEY');pump(2,1.15,'BOMBA PRINCIPAL');
+// quadro
+const qx=2,qy=1.9,qz=-5.3;
+add(new THREE.BoxGeometry(2.4,3.2,.7),M(0xe5e7eb),qx,qy,qz);
+add(new THREE.BoxGeometry(2.1,2.9,.05),M(0x94a3b8),qx,qy,qz+.37);
+label('QUADRO DE COMANDO',qx,4.2,qz+.5);
+const lamps={};[['H1',0x22c55e,-.7],['H2',0x22c55e,-.25],['H3',0x22c55e,.2],['H4',0xfacc15,.65],['H5',0xef4444,1.0]].forEach((a,i)=>{const l=add(new THREE.SphereGeometry(.13,12,12),M(a[1],{emissive:a[1],emissiveIntensity:0}),qx+a[2],qy+1.0,qz+.42);lamps[a[0]]=l});
+[['S1',-.55],['S2',.55]].forEach(a=>add(new THREE.CylinderGeometry(.14,.14,.12,12),M(0x111827),qx+a[1],qy+.3,qz+.42).rotation.x=Math.PI/2);
+add(new THREE.CylinderGeometry(.14,.14,.1,12),M(0x16a34a),qx-.5,qy-.5,qz+.42).rotation.x=Math.PI/2;
+add(new THREE.CylinderGeometry(.14,.14,.1,12),M(0xdc2626),qx+.5,qy-.5,qz+.42).rotation.x=Math.PI/2;
+// cabos até as bombas
+const cab=M(0xfacc15);[[-2,.05,-2],[ -2,.05,2]].forEach(p=>{const pts=[new THREE.Vector3(qx,.2,qz+.5),new THREE.Vector3(0,.04,-3.5),new THREE.Vector3(p[0]+1,.04,p[2])];add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,.04,6),cab,0,0,0)});
+// hidrante
+add(new THREE.BoxGeometry(.4,1.8,1.4),M(0xdc2626),9.3,1,0);label('HIDRANTE',8.6,3.3,0);
+const wheel=add(new THREE.TorusGeometry(.2,.04,8,16),M(0xfacc15),8.5,1.2,.0);wheel.rotation.y=Math.PI/2;wheel.position.x=8.9;
+const hose=new THREE.CatmullRomCurve3([[8.8,1.0,.4],[8.3,.3,1.2],[7.4,.15,2],[6.6,.15,2.6],[6.2,.25,3.2]].map(a=>new THREE.Vector3(...a)));
+add(new THREE.TubeGeometry(hose,30,.09,8),M(0xeab308),0,0,0);
+add(new THREE.CylinderGeometry(.06,.12,.35,10),M(0xb45309),6.1,.3,3.3).rotation.x=-1;
+// partículas
+const parts=[];for(let i=0;i<90;i++){const m=add(new THREE.SphereGeometry(.06,6,6),M(0x7dd3fc),0,-9,0);parts.push({m,v:new THREE.Vector3(),a:0})}
+// câmera orbital
+let th=.5,ph=1.0,rd=21;const tg=new THREE.Vector3(1,1.5,0);
+function camUp(){cam.position.set(tg.x+rd*Math.sin(ph)*Math.sin(th),tg.y+rd*Math.cos(ph),tg.z+rd*Math.sin(ph)*Math.cos(th));cam.lookAt(tg)}
+let dr=null,pts=new Map();
+const cv=R.domElement;
+cv.onpointerdown=e=>{pts.set(e.pointerId,e);cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=cv.onpointercancel=e=>pts.delete(e.pointerId);
+cv.onpointermove=e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);
+ if(pts.size==2){const ks=[...pts.keys()],other=pts.get(ks.find(k=>k!=e.pointerId));const d0=Math.hypot(o.clientX-other.clientX,o.clientY-other.clientY),d1=Math.hypot(e.clientX-other.clientX,e.clientY-other.clientY);rd=Math.min(40,Math.max(6,rd*d0/d1))}
+ else{th-=(e.clientX-o.clientX)*.007;ph=Math.min(1.5,Math.max(.2,ph-(e.clientY-o.clientY)*.007))}
+ pts.set(e.pointerId,e);camUp()};
+cv.onwheel=e=>{e.preventDefault();rd=Math.min(40,Math.max(6,rd*(1+e.deltaY*.001)));camUp()};
+new ResizeObserver(()=>{const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();camUp()}).observe(box);
+// ---------- UI ----------
+const lampDefs=[['H1','Painel OK','g1'],['H2','Jockey','g1'],['H3','Principal','g1'],['H4','KA1 solicitada','y'],['H5','Falta de fase','r'],['H6','Cisterna baixa','r']];
+$('lamps').innerHTML=lampDefs.map(l=>`<span class="lp" id="L${l[0]}">${l[1]}</span>`).join('');
+$('s1').onchange=e=>S.S1=e.target.value;$('s2').onchange=e=>{S.S2=e.target.value;if(S.S2!='A')S.ka1=false};
+$('sp').onchange=e=>S.ts=+e.target.value;
+const hold=(id,k)=>{const b=$(id);b.onpointerdown=()=>S[k]=true;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>S[k]=false};
+hold('b1','b1');hold('b0','b0');hold('bh','bh');
+const tog=(id,k,txt)=>$(id).onclick=function(){S[k]=!S[k];this.classList.toggle('on',S[k]);this.textContent=txt(S[k])};
+tog('hy','hyd',v=>v?'🚒 Fechar hidrante':'🚒 Abrir hidrante');
+tog('lk','leak',v=>'💧 Vazamento: '+(v?'sim':'não'));
+tog('ft','fault',v=>'⚡ Falta de fase: '+(v?'sim':'não'));
+$('rf').onclick=()=>S.lvl=1;
+// ---------- simulação ----------
+function step(dt){
+ const pw=!S.fault;
+ if(S.S1=='A'){if(S.P<=7)S.jOn=true;if(S.P>=8)S.jOn=false}else S.jOn=false;
+ if(!pw||S.S2!='A'||S.b0)S.ka1=false;
+ else if(S.P<=6||S.bh)S.ka1=true;
+ S.m=pw&&((S.S2=='A'&&S.ka1)||(S.S2=='M'&&S.b1));
+ S.j=pw&&((S.S1=='A'&&S.jOn&&!S.m)||S.S1=='M');
+ const av=S.lvl>.03?1:0,q=S.hyd?.45*S.P:0;
+ let dP=(S.j?.35*(9-S.P)*av:0)+(S.m?1.6*(10.5-S.P)*av:0)-(S.leak?.09:.03)*S.P-q;
+ S.P=Math.max(0,Math.min(10.5,S.P+dP*dt));
+ if(S.m||S.j)S.lvl=Math.max(0,S.lvl-q*.003*dt);
+ S.q=q;
+}
+const clock=new THREE.Clock();let acc=0;
+function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta())*S.ts;step(dt);acc+=dt;
+ // visuais
+ water.scale.y=Math.max(.01,S.lvl*(CH-.3));water.position.y=.15+water.scale.y/2;
+ const spin=(S.m?1:0);
+ rot[0].rotation.x+=(S.j?25:0)*dt;rot[1].rotation.x+=(S.m?25:0)*dt;
+ const e=Math.min(.9,S.P/11),ws=S.lvl>.03?.35:0;
+ pipes.forEach(p=>p.material.emissiveIntensity=e);suc.forEach(p=>p.material.emissiveIntensity=ws);
+ wheel.rotation.x=S.hyd?1.5:0;
+ const on={H1:!!(S.n&&S.n.a1),H2:S.j,H3:S.m,H4:!!(S.n&&S.n.bSeal),H5:S.fault};
+ for(const k in on)lamps[k].material.emissiveIntensity=on[k]?1.6:0;
+ const all={...on,H6:S.lvl<.2};lampDefs.forEach(l=>{const el=$('L'+l[0]);el.className='lp'+(all[l[0]]?' a '+l[2]:'')});
+ // jato
+ const nz=new THREE.Vector3(6.1,.4,3.35);
+ if(S.hyd&&S.P>.3){let n=Math.round(S.P*dt*60);for(const p of parts){if(n<=0)break;if(p.a<=0){p.a=2;p.m.position.copy(nz);const sp=2+S.P*1.3;p.v.set(-.1+Math.random()*.2,.5+Math.random()*.1,.85).normalize().multiplyScalar(sp);p.v.x+=(Math.random()-.5)*.4;n--}}}
+ for(const p of parts){if(p.a>0){p.a-=dt;p.v.y-=7*dt;p.m.position.addScaledVector(p.v,dt);if(p.m.position.y<0){p.a=0;p.m.position.y=-9}}}
+ R.render(scene,cam);
+ // UI (a cada frame, barato)
+ $('p').textContent=S.P.toFixed(1);$('pb').style.width=Math.min(100,S.P*10)+'%';$('lv').textContent=Math.round(S.lvl*100);
+ const f=v=>v?'FECHADO / ligado':'aberto / desligado';
+ $('lg').textContent=
+`PSJ  (7,0↓ liga, 8,0↑ desl.): ${S.jOn?'fechado':'aberto'}
+PSP  (6,0↓ parte)            : ${S.P<=6?'fechado':'aberto'}
+BH   hidrante                : ${S.bh?'acionada':'normal'}
+KA1  memória principal       : ${S.ka1?'LIGADA (selada)':'desligada'}
+KM2  principal               : ${S.m?'LIGADO':'desligado'}
+KM1  jockey                  : ${S.j?'LIGADO':'desligado'}
+`+(S.m&&S.S2=='A'&&S.ka1&&S.P>6.5?'→ Pressão normalizou, mas a principal só para no B0.':'')+(S.fault?'\n→ Falta de fase: RFF abriu o comando.':'')+(S.lvl<.03&&(S.m||S.j)?'\n→ Cisterna vazia: bomba sem água!':'');
+}
+// ===== lógica conforme o diagrama enviado =====
+Object.assign(S,{d1a:true,d1b:true,be:true,rt1:false,rt2:false,sel1:'AUT',sel2:'AUT',s3:false,s4:false,ps1:false,ps2:false,n:{}});
+function logic(){const n={},ok=!S.fault;
+ n.a1=S.d1a;n.a2=n.a1&&S.be;n.a3=n.a2&&!S.rt1;n.a4=n.a3&&ok;n.aH3=n.a3&&!ok;
+ n.aMan=n.a4&&S.sel1=='MAN';n.aAut=n.a4&&S.sel1=='AUT';
+ n.aS3=n.aMan&&S.s3;n.aPS=n.aAut&&S.ps1;n.J=n.aS3||n.aPS;n.aK=n.J&&!S.m;n.aH2=n.aAut&&!S.j;
+ n.b1=S.d1b;n.b2=n.b1&&S.be;n.b3=n.b2&&!S.rt2;n.b4=n.b3&&ok;n.bH6=n.b3&&!ok;
+ n.bMan=n.b4&&S.sel2=='MAN';n.bAut=n.b4&&S.sel2=='AUT';
+ n.bS4=n.bMan&&S.s4;n.bPS=n.bAut&&S.ps2;n.bSeal=n.bAut&&S.m;n.K=n.bS4||n.bPS||n.bSeal;n.bH5=n.bAut&&!S.m;
+ S.j=n.aK;S.m=n.K;S.n=n}
+function step(dt){
+ if(S.P<=7)S.ps1=true;if(S.P>=8)S.ps1=false;
+ if(S.P<=6)S.ps2=true;if(S.P>=7)S.ps2=false;
+ for(let i=0;i<3;i++)logic();
+ const av=S.lvl>.03?1:0,q=S.hyd?.45*S.P:0;
+ S.P=Math.max(0,Math.min(10.5,S.P+((S.j?.35*(9-S.P)*av:0)+(S.m?1.6*(10.5-S.P)*av:0)-(S.leak?.09:.03)*S.P-q)*dt));
+ if(S.m||S.j)S.lvl=Math.max(0,S.lvl-q*.003*dt);
+}
+// ===== esquema elétrico (SVG) =====
+let svg='',C=[],tab='sch';
+const w=(k,p)=>svg+=`<polyline class="w" data-n="${k}" points="${p}"/>`;
+const tx=(x,y,t,a)=>svg+=`<text x="${x}" y="${y}" text-anchor="${a||'start'}">${t}</text>`;
+const ct=(id,x,y,a,b,f,k)=>{C.push({id,x,y,f});svg+=`<g class="ct${k?' ck':''}" data-c="${id}"${k?` data-a="${k}"`:''}><rect x="${x-16}" y="${y-3}" width="32" height="36" fill="transparent"/><circle cx="${x}" cy="${y}" r="2.5"/><circle cx="${x}" cy="${y+30}" r="2.5"/><line class="bl" x1="${x}" y1="${y}" x2="${x}" y2="${y+30}"/></g>`;tx(x+9,y+13,a);tx(x+9,y+25,b)};
+const sel=(k,cx)=>[['MAN',-54],['0',-18],['AUT',18]].forEach(([l,d])=>svg+=`<g class="sl ck" data-sel="${k}:${l}"><rect x="${cx+d}" y="275" width="36" height="22"/><text x="${cx+d+18}" y="290" text-anchor="middle">${l}</text></g>`);
+const lamp=(h,x,col,t)=>{svg+=`<circle id="sl_${h}" class="lp2" data-col="${col}" cx="${x}" cy="520" r="14"/><path class="lp2" d="M${x-10} 510l20 20M${x+10} 510l-20 20"/>`;tx(x,590,h,'middle');tx(x,602,t,'middle');w('N',`${x},534 ${x},565`)};
+const coil=(id,x,t)=>{svg+=`<rect id="${id}" class="coil" x="${x-18}" y="498" width="36" height="34"/>`;tx(x,519,t,'middle');tx(x,590,t,'middle');w('N',`${x},532 ${x},565`)};
+w('F','20,30 980,30');w('N','20,565 980,565');tx(22,22,'F  220 Vac');tx(22,559,'N');
+tx(300,52,'BOMBA JOCKEY','middle');tx(760,52,'BOMBA PRINCIPAL','middle');
+tx(375,124,'Be – botão de emergência (2 vias, NF)','middle');svg+='<line class="dash" x1="160" y1="130" x2="570" y2="130"/>';
+// jockey
+w('F','110,30 110,55');ct('d1a',110,55,'D1','10A',()=>S.d1a,'k:d1a');
+w('a1','110,85 110,115');w('a1','110,100 40,100 40,506');ct('beL',110,115,'Be','NF',()=>S.be,'k:be');
+w('a2','110,145 110,170');ct('rt1',110,170,'Rt1','95-96',()=>!S.rt1,'k:rt1');
+w('a3','110,200 110,225');w('a3','110,212 400,212 400,235');ct('rf1b',400,235,'RFF1','15-18',()=>S.fault);w('aH3','400,265 400,506');
+ct('rf1',110,225,'RFF1','15-16',()=>!S.fault);w('a4','110,255 110,275');sel('sel1',110);tx(168,271,'S1');
+w('aMan','74,297 74,330');ct('s3',74,330,'S3','NA',()=>S.s3,'h:s3');w('aS3','74,360 74,420');
+w('aAut','146,297 146,310 300,310');w('aAut','210,310 210,335');w('aAut','300,310 300,335');
+ct('ps1',210,335,'PS1','7,0↓ 8,0↑',()=>S.ps1);w('aPS','210,365 210,420');
+w('J','74,420 210,420');w('J','210,420 210,506');w('J','130,420 130,440');ct('k2n',130,440,'K2','31-32',()=>!S.m);w('aK','130,470 130,498');
+ct('k1n',300,335,'K1','21-22',()=>!S.j);w('aH2','300,365 300,506');
+coil('cK1',130,'K1');lamp('H0',40,'#facc15','LIGADO');lamp('H1',210,'#22c55e','JOCKEY LIGADA');lamp('H2',300,'#ef4444','DESL.');lamp('H3',400,'#f59e0b','FALTA F.');
+// principal
+w('F','610,30 610,55');ct('d1b',610,55,'D1','10A',()=>S.d1b,'k:d1b');
+w('b1','610,85 610,115');ct('beR',610,115,'Be','NF',()=>S.be,'k:be');
+w('b2','610,145 610,170');ct('rt2',610,170,'Rt2','95-96',()=>!S.rt2,'k:rt2');
+w('b3','610,200 610,225');w('b3','610,212 900,212 900,235');ct('rf2b',900,235,'RFF2','15-18',()=>S.fault);w('bH6','900,265 900,506');
+ct('rf2',610,225,'RFF2','15-16',()=>!S.fault);w('b4','610,255 610,275');sel('sel2',610);tx(668,271,'S2');
+w('bMan','574,297 574,330');ct('s4',574,330,'S4','NA',()=>S.s4,'h:s4');w('bS4','574,360 574,420');
+w('bAut','646,297 646,310 830,310');w('bAut','710,310 710,335');w('bAut','760,310 760,335');w('bAut','830,310 830,335');
+ct('ps2',710,335,'PS2','6,0↓',()=>S.ps2);w('bPS','710,365 710,420');
+ct('k2s',760,335,'K2','13-14',()=>S.m);w('bSeal','760,365 760,420');
+w('K','574,420 760,420');w('K','710,420 710,506');w('K','630,420 630,498');
+ct('k2h',830,335,'K2','21-22',()=>!S.m);w('bH5','830,365 830,506');
+coil('cK2',630,'K2');lamp('H4',710,'#22c55e','PRINC. LIGADA');lamp('H5',830,'#ef4444','DESL.');lamp('H6',900,'#f59e0b','FALTA F.');
+$('v').insertAdjacentHTML('afterbegin','<div id="tabs"><button id="t1" class="on">📐 Esquema</button><button id="t2">🏭 3D</button></div><div id="sch"><div class="f" style="margin-bottom:6px">Clique nos seletores S1/S2, segure S3/S4 (botões de comando manual) e clique em D1, Be e Rt1/Rt2 para abrir ou fechar. Fio vermelho = com tensão.</div><svg viewBox="0 0 1000 612">'+svg+'</svg><div id="stat"></div></div>');
+const sch=$('sch'),wires=[...sch.querySelectorAll('.w')];
+C.forEach(c=>c.b=sch.querySelector(`[data-c="${c.id}"] .bl`));
+const LM={H0:'a1',H1:'J',H2:'aH2',H3:'aH3',H4:'K',H5:'bH5',H6:'bH6'};
+function paint(){const n=S.n;n.F=true;
+ wires.forEach(e=>e.classList.toggle('on',!!n[e.dataset.n]));
+ C.forEach(c=>{const on=c.f();c.b.setAttribute('x2',on?c.x:c.x+11);c.b.setAttribute('y2',on?c.y+30:c.y+23)});
+ for(const h in LM){const e=$('sl_'+h);e.style.fill=n[LM[h]]?e.dataset.col:'none'}
+ $('cK1').classList.toggle('on',S.j);$('cK2').classList.toggle('on',S.m);
+ sch.querySelectorAll('.sl').forEach(e=>{const[a,b]=e.dataset.sel.split(':');e.classList.toggle('sel',S[a]==b)});
+ const m=[`<p><b>Jockey K1:</b> ${S.j?'LIGADA':'desligada'} · <b>Principal K2:</b> ${S.m?'LIGADA':'desligada'} · PS1 ${S.ps1?'fechado':'aberto'} · PS2 ${S.ps2?'fechado':'aberto'} · Pressão ${S.P.toFixed(1)} kgf/cm²</p>`];
+ if(S.m&&S.sel2=='AUT'&&!S.ps2)m.push('<p>K2 segue ligada pelo selo 13-14, mesmo com a pressão normalizada. Só para com S2 em 0 (ou Be, Rt2, D1).</p>');
+ if(n.J&&S.m)m.push('<p>H1 acesa, mas o K1 está bloqueado pelo contato NF K2 31-32.</p>');
+ if(S.fault)m.push('<p>RFF abriu o contato 15-16: comando sem tensão; H3/H6 sinalizam falta de fase.</p>');
+ if(S.rt2)m.push('<p>Rt2 aberto: a principal perde o comando, mesmo em um incêndio.</p>');
+ if(!S.be)m.push('<p>Be aberto: os dois comandos desenergizados; H0 continua acesa (fica antes do Be).</p>');
+ $('stat').innerHTML=m.join('')}
+sch.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-a],[data-sel]');if(!t)return;e.preventDefault();
+ if(t.dataset.sel){const[a,b]=t.dataset.sel.split(':');S[a]=b;return}
+ const[m,k]=t.dataset.a.split(':');if(m=='k')S[k]=!S[k];else S[k]=true});
+addEventListener('pointerup',()=>{S.s3=S.s4=false});
+const _rr=R.render.bind(R);R.render=(a,b)=>{_rr(a,b);if(tab=='sch')paint()};
+const tabs=t=>{tab=t;sch.style.display=t=='sch'?'block':'none';$('t1').classList.toggle('on',t=='sch');$('t2').classList.toggle('on',t!='sch')};
+$('t1').onclick=()=>tabs('sch');$('t2').onclick=()=>tabs('3d');
+['s1','lg'].forEach(i=>$(i).closest('.c').style.display='none');$('bh').style.display='none';document.querySelector('#ui .c.f').style.display='none';
+$('ui').insertAdjacentHTML('beforeend','<div class="c f"><b>Roteiro de teste</b><ol style="margin:4px 0 0;padding-left:18px"><li>S1 e S2 em AUT. Abra o hidrante e veja a pressão cair.</li><li>Em 7,0 o PS1 fecha e liga K1; em 6,0 o PS2 fecha, K2 liga, sela por 13-14 e o NF K2 31-32 desliga K1.</li><li>Feche o hidrante: K2 continua. Para parar, S2 em 0.</li><li>S2 em MAN: segure S4 para ligar (sem selo).</li><li>Abra Be, Rt2 ou ligue falta de fase e observe o que perde tensão.</li></ol></div>');
+camUp();frame();
+</script></body></html>
